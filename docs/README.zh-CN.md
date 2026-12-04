@@ -45,6 +45,8 @@ BongoCat 使用 CMake，需要 C11 编译器、C++17 编译器、CMake 3.24 或�
     libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev
   ```
 
+  在 **Wayland** 桌面环境下，全局键鼠监听通过 `/dev/input/event*`（`evdev`）实现，请确保当前用户已加入 `input` 用户组（修改后需重新登录生效）：`sudo usermod -aG input $USER`。
+
 ### 🔧 配置与构建
 
 在 Linux 和 macOS 上，请使用 Ninja 这样的单配置生成器：

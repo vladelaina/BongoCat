@@ -19,6 +19,13 @@ function(bongo_cat_stage_cubism_assets target)
       "$<TARGET_FILE_DIR:${target}>/assets/ui-icons.png"
       "$<TARGET_FILE_DIR:${target}>/assets/ui-symbols-1x.png"
       "$<TARGET_FILE_DIR:${target}>/assets/ui-symbols-4x.png")
+  elseif(UNIX)
+    add_custom_command(TARGET ${target} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${target}>/assets"
+      COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/assets"
+        "$<TARGET_FILE_DIR:${target}>/assets"
+      VERBATIM)
   endif()
   if(NOT BONGO_CAT_CUBISM_ENABLED)
     return()

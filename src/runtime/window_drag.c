@@ -21,14 +21,21 @@ void bongo_cat_window_drag_begin(BongoCatApp *app,
         &app->drag_window_x, &app->drag_window_y)) {
         app->drag_candidate = false; return;
     }
-    SDL_GetGlobalMouseState(&app->drag_start_x, &app->drag_start_y);
+    double start_x = 0.0, start_y = 0.0;
+    if (!bongo_cat_platform_global_mouse(&app->platform, &start_x, &start_y, NULL))
+        SDL_GetGlobalMouseState(&app->drag_start_x, &app->drag_start_y);
+    else { app->drag_start_x = (float)start_x; app->drag_start_y = (float)start_y; }
 }
 
 void bongo_cat_window_drag_motion(BongoCatApp *app,
     const SDL_MouseMotionEvent *event) {
     if (!app || !event || (!app->drag_candidate && !app->window_drag_active)) return;
+    double global_x = 0.0, global_y = 0.0;
+    uint32_t buttons = 0;
     float pointer_x = 0.0f, pointer_y = 0.0f;
-    SDL_MouseButtonFlags buttons = SDL_GetGlobalMouseState(&pointer_x, &pointer_y);
+    if (bongo_cat_platform_global_mouse(&app->platform, &global_x, &global_y, &buttons)) {
+        pointer_x = (float)global_x; pointer_y = (float)global_y;
+    } else buttons = SDL_GetGlobalMouseState(&pointer_x, &pointer_y);
     if (!(buttons & SDL_BUTTON_LMASK)) {
         bongo_cat_window_drag_end(app); return;
     }

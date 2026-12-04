@@ -64,6 +64,13 @@ static bool executable_path(char output[BONGO_CAT_PATH_CAP]) {
     output[length] = '\0'; return true;
 }
 
+bool bongo_cat_linux_is_wayland(void) {
+    const char *wayland = getenv("WAYLAND_DISPLAY");
+    if (wayland && wayland[0]) return true;
+    const char *session = getenv("XDG_SESSION_TYPE");
+    return session && strcmp(session, "wayland") == 0;
+}
+
 BongoCatResult bongo_cat_platform_init(BongoCatPlatform *platform, SDL_Window *window,
     BongoCatInputState *input, BongoCatError *error) {
     memset(platform, 0, sizeof(*platform));
@@ -78,12 +85,34 @@ BongoCatResult bongo_cat_platform_init(BongoCatPlatform *platform, SDL_Window *w
     }
     active_platform = platform;
     publish_instance_window(window);
+    bool has_x11 = bongo_cat_linux_x11_init_window(platform);
+    bool wayland = bongo_cat_linux_is_wayland();
     BongoCatError input_error = {0};
-    if (!bongo_cat_linux_x11_start(platform, &input_error) && input_error.message[0])
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", input_error.message);
+    if (wayland || !has_x11) {
+        platform->relative_pointer = bongo_cat_linux_evdev_start(platform, NULL, &input_error);
+        if (platform->relative_pointer) {
+            SDL_Log("Linux evdev global input active (wayland=%d)", wayland);
+        } else {
+            if (input_error.message[0])
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", input_error.message);
+            BongoCatError x11_error = {0};
+            if (has_x11 && !bongo_cat_linux_x11_start_input(platform, &x11_error) &&
+                x11_error.message[0])
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", x11_error.message);
+        }
+    } else if (!bongo_cat_linux_x11_start_input(platform, &input_error)) {
+        if (input_error.message[0])
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", input_error.message);
+        BongoCatError evdev_error = {0};
+        platform->relative_pointer = bongo_cat_linux_evdev_start(platform, NULL, &evdev_error);
+    }
     return BONGO_CAT_OK;
 }
 void bongo_cat_platform_shutdown(BongoCatPlatform *platform) {
+    if (platform && platform->relative_pointer) {
+        bongo_cat_linux_evdev_stop(platform->relative_pointer);
+        platform->relative_pointer = NULL;
+    }
     bongo_cat_linux_x11_stop(platform);
     if (active_platform == platform) active_platform = NULL;
 }
@@ -123,13 +152,28 @@ bool bongo_cat_platform_pointer_local(BongoCatPlatform *platform, double screen_
     *local_x = (float)(screen_x - x); *local_y = (float)(screen_y - y);
     return *local_x >= 0 && *local_x < width && *local_y >= 0 && *local_y < height;
 }
+bool bongo_cat_platform_global_mouse(BongoCatPlatform *platform,
+    double *x, double *y, uint32_t *buttons) {
+    if (platform && platform->relative_pointer)
+        return bongo_cat_linux_evdev_global_mouse(platform->relative_pointer,
+            platform->window, x, y, buttons);
+    float gx = 0.0f, gy = 0.0f;
+    uint32_t mask = SDL_GetGlobalMouseState(&gx, &gy);
+    if (x) *x = gx;
+    if (y) *y = gy;
+    if (buttons) *buttons = mask;
+    return !bongo_cat_linux_is_wayland() || (platform && platform->window &&
+        SDL_GetPointerProperty(SDL_GetWindowProperties(platform->window),
+            SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL) != NULL);
+}
 bool bongo_cat_platform_relative_pointer(BongoCatPlatform *platform,
     double *x, double *y) {
-    (void)platform; (void)x; (void)y;
-    return false;
+    return platform && platform->relative_pointer &&
+        bongo_cat_linux_evdev_relative_pointer(platform->relative_pointer, x, y);
 }
 void bongo_cat_platform_relative_pointer_reset(BongoCatPlatform *platform) {
-    (void)platform;
+    if (platform && platform->relative_pointer)
+        bongo_cat_linux_evdev_relative_reset(platform->relative_pointer);
 }
 void bongo_cat_platform_set_always_on_top(BongoCatPlatform *platform, bool enabled) {
     SDL_SetWindowAlwaysOnTop(platform->window, enabled);
@@ -162,6 +206,7 @@ void bongo_cat_platform_begin_drag(BongoCatPlatform *platform,
     bongo_cat_linux_x11_begin_drag(platform);
 }
 bool bongo_cat_platform_dynamic_hit_supported(void) {
+    if (bongo_cat_linux_is_wayland()) return false;
     return bongo_cat_linux_x11_supported(active_platform);
 }
 
@@ -188,6 +233,8 @@ void bongo_cat_platform_set_tray_callbacks(void *tray,
     (void)tray; (void)left_click; (void)modal_tick; (void)userdata;
 }
 bool bongo_cat_platform_single_instance_begin(void) {
+    if (!SDL_getenv("SDL_VIDEODRIVER") && SDL_getenv("DISPLAY"))
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland");
     char path[96]; snprintf(path, sizeof(path), "/tmp/bongo-cat-%lu.lock",
         (unsigned long)getuid());
     instance_lock = open(path, O_CREAT | O_RDWR, 0600);

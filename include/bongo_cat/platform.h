@@ -88,6 +88,8 @@ bool bongo_cat_platform_frame_alpha(const BongoCatPlatform *platform,
 void bongo_cat_platform_set_visible(BongoCatPlatform *platform, bool visible);
 bool bongo_cat_platform_pointer_local(BongoCatPlatform *platform, double screen_x,
     double screen_y, float *local_x, float *local_y);
+bool bongo_cat_platform_global_mouse(BongoCatPlatform *platform,
+    double *x, double *y, uint32_t *buttons);
 bool bongo_cat_platform_relative_pointer(BongoCatPlatform *platform,
     double *x, double *y);
 void bongo_cat_platform_relative_pointer_reset(BongoCatPlatform *platform);

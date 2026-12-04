@@ -168,4 +168,15 @@ void bongo_cat_macos_input_stop(BongoCatPlatform *platform) {
 }
 
 bool bongo_cat_macos_input_supported(void) { return atomic_load(&global_supported); }
+
+bool bongo_cat_platform_global_mouse(BongoCatPlatform *platform,
+    double *x, double *y, uint32_t *buttons) {
+    (void)platform;
+    float gx = 0.0f, gy = 0.0f;
+    uint32_t mask = SDL_GetGlobalMouseState(&gx, &gy);
+    if (x) *x = gx;
+    if (y) *y = gy;
+    if (buttons) *buttons = mask;
+    return true;
+}
 #endif

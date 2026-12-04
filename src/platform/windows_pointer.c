@@ -26,6 +26,17 @@ bool bongo_cat_platform_pointer_local(BongoCatPlatform *platform, double screen_
         point.y >= client.top && point.y < client.bottom;
 }
 
+bool bongo_cat_platform_global_mouse(BongoCatPlatform *platform,
+    double *x, double *y, uint32_t *buttons) {
+    (void)platform;
+    float gx = 0.0f, gy = 0.0f;
+    uint32_t mask = SDL_GetGlobalMouseState(&gx, &gy);
+    if (x) *x = gx;
+    if (y) *y = gy;
+    if (buttons) *buttons = mask;
+    return true;
+}
+
 void bongo_cat_platform_set_click_through(BongoCatPlatform *platform,
     bool forced, bool pointer_transparent) {
     HWND window = native_window(platform);

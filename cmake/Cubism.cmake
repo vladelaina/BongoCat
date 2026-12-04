@@ -40,6 +40,7 @@ set_target_properties(Live2DCubismCore PROPERTIES
 
 set(BUILD_UTILS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${CUBISM_GLEW_PATH}/build/cmake" "${CMAKE_BINARY_DIR}/cubism-glew")
+target_compile_definitions(glew_s PUBLIC GLEW_NO_GLU)
 set(FRAMEWORK_SOURCE OpenGL)
 add_subdirectory("${CUBISM_FRAMEWORK_PATH}" "${CMAKE_BINARY_DIR}/cubism-framework")
 include(cmake/CubismShaderOptimize.cmake)

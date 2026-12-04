@@ -90,9 +90,14 @@ void bongo_cat_app_apply_input(BongoCatApp *app, const BongoCatInputEvent *event
     case BONGO_CAT_INPUT_KEY_UP: apply_key(app, event->name, false); break;
     case BONGO_CAT_INPUT_MOUSE_DOWN:
     case BONGO_CAT_INPUT_MOUSE_UP: {
+        bool down = event->kind == BONGO_CAT_INPUT_MOUSE_DOWN;
+        if (strcmp(event->name, "Back") == 0 || strcmp(event->name, "Forward") == 0) {
+            app->side_mouse_down = down;
+            app->dirty = true;
+            break;
+        }
         if (strcmp(event->name, "Left") != 0 && strcmp(event->name, "Right") != 0)
             break;
-        bool down = event->kind == BONGO_CAT_INPUT_MOUSE_DOWN;
         if (strcmp(event->name, "Left") == 0) app->left_mouse_down = down;
         else app->right_mouse_down = down;
         if (!down) app->pointer_hit_dirty = true;
