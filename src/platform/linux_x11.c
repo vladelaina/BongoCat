@@ -113,6 +113,8 @@ static void raw_event(LinuxX11State *state, Display *display, XIRawEvent *raw) {
         if (raw->detail == 1) name = "Left";
         else if (raw->detail == 2) name = "Middle";
         else if (raw->detail == 3) name = "Right";
+        else if (raw->detail == 8) name = "Back";
+        else if (raw->detail == 9) name = "Forward";
         if (name) {
             bool down = raw->evtype == XI_RawButtonPress;
             push(state, down ? BONGO_CAT_INPUT_MOUSE_DOWN : BONGO_CAT_INPUT_MOUSE_UP,
@@ -152,7 +154,7 @@ static int SDLCALL input_thread(void *userdata) {
     XCloseDisplay(display); return 0;
 }
 
-bool bongo_cat_linux_x11_start(BongoCatPlatform *platform, BongoCatError *error) {
+bool bongo_cat_linux_x11_init_window(BongoCatPlatform *platform) {
     SDL_PropertiesID properties = SDL_GetWindowProperties(platform->window);
     Display *display = SDL_GetPointerProperty(properties,
         SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
@@ -161,11 +163,22 @@ bool bongo_cat_linux_x11_start(BongoCatPlatform *platform, BongoCatError *error)
     LinuxX11State *state = calloc(1, sizeof(*state));
     if (!state) return false;
     state->platform = platform; state->display = display; state->window = window;
-    atomic_init(&state->running, true); atomic_init(&state->supported, false);
+    atomic_init(&state->running, false); atomic_init(&state->supported, false);
     platform->native = state;
-    if (!display || !window) return true;
+    return display != NULL && window != 0;
+}
+
+bool bongo_cat_linux_x11_start_input(BongoCatPlatform *platform, BongoCatError *error) {
+    LinuxX11State *state = platform ? platform->native : NULL;
+    if (!state || !state->display || !state->window) {
+        bongo_cat_error_set(error, BONGO_CAT_ERROR_PLATFORM,
+            "X11 window is unavailable for global input monitoring");
+        return false;
+    }
+    atomic_store(&state->running, true);
     state->thread = SDL_CreateThread(input_thread, "bongo-cat-x11-input", state);
     if (!state->thread) {
+        atomic_store(&state->running, false);
         bongo_cat_error_set(error, BONGO_CAT_ERROR_PLATFORM, "Cannot start X11 input listener");
         return false;
     }

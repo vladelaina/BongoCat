@@ -85,6 +85,8 @@ Run the commands below from the project root (the directory containing
     libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev libfontconfig1-dev fonts-noto-cjk
   ```
 
+  On **Wayland** sessions, global keyboard and mouse monitoring uses `/dev/input/event*` (`evdev`); ensure your user belongs to the `input` group (`sudo usermod -aG input $USER`, then re-login).
+
 ### 🔧 Configure and Build
 
 On Linux and macOS, use a single-configuration generator such as Ninja:

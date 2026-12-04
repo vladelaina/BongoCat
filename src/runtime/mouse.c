@@ -58,23 +58,38 @@ static bool reconcile_button(BongoCatApp *app, bool *current, bool pressed,
 
 void bongo_cat_app_apply_mouse(BongoCatApp *app) {
     if (!app) return;
-    double target_x, target_y;
+    double target_x = 0.0, target_y = 0.0;
     bool received = bongo_cat_input_take_mouse(&app->input, &target_x, &target_y);
-    float global_x = 0.0f, global_y = 0.0f;
-    SDL_MouseButtonFlags buttons = SDL_GetGlobalMouseState(&global_x, &global_y);
-    bool button_changed = reconcile_button(app, &app->left_mouse_down,
-        (buttons & SDL_BUTTON_LMASK) != 0, "ParamMouseLeftDown");
-    button_changed = reconcile_button(app, &app->right_mouse_down,
-        (buttons & SDL_BUTTON_RMASK) != 0, "ParamMouseRightDown") || button_changed;
-    bool side_down = (buttons & (SDL_BUTTON_X1MASK | SDL_BUTTON_X2MASK)) != 0;
-    if (app->side_mouse_down != side_down) {
-        app->side_mouse_down = side_down;
-        button_changed = true;
-        app->dirty = true;
+    double global_x = 0.0, global_y = 0.0;
+    uint32_t buttons = 0;
+    bool global_valid = bongo_cat_platform_global_mouse(&app->platform,
+        &global_x, &global_y, &buttons);
+    bool button_changed = false;
+    if (global_valid) {
+        button_changed = reconcile_button(app, &app->left_mouse_down,
+            (buttons & SDL_BUTTON_LMASK) != 0, "ParamMouseLeftDown");
+        button_changed = reconcile_button(app, &app->right_mouse_down,
+            (buttons & SDL_BUTTON_RMASK) != 0, "ParamMouseRightDown") || button_changed;
+        bool side_down = (buttons & (SDL_BUTTON_X1MASK | SDL_BUTTON_X2MASK)) != 0;
+        if (app->side_mouse_down != side_down) {
+            app->side_mouse_down = side_down;
+            button_changed = true;
+            app->dirty = true;
+        }
+        if (!received || target_x != global_x || target_y != global_y) {
+            target_x = global_x;
+            target_y = global_y;
+        }
+    } else if (!received) {
+        return;
     }
-    if (!received || target_x != global_x || target_y != global_y) {
-        target_x = global_x;
-        target_y = global_y;
+    if (app->mouse_overlay_left != app->left_mouse_down ||
+        app->mouse_overlay_right != app->right_mouse_down ||
+        app->mouse_overlay_side != app->side_mouse_down) {
+        app->mouse_overlay_left = app->left_mouse_down;
+        app->mouse_overlay_right = app->right_mouse_down;
+        app->mouse_overlay_side = app->side_mouse_down;
+        button_changed = true;
     }
     bool moved = !app->pointer_known || app->pointer_x != target_x ||
         app->pointer_y != target_y;

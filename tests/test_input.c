@@ -6,8 +6,59 @@
 #ifdef _WIN32
 #include "../src/platform/windows_keys.h"
 #endif
+#ifdef __linux__
+#include "../src/platform/linux_keys.h"
+#include <linux/input-event-codes.h>
+#endif
 
 void test_input(void) {
+#ifdef __linux__
+    char linux_name[16];
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_A, linux_name), "KeyA") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_Z, linux_name), "KeyZ") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_0, linux_name), "Num0") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_9, linux_name), "Num9") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_F12, linux_name), "F12") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_LEFTCTRL, linux_name), "ControlLeft") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_RIGHTALT, linux_name), "AltGr") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_KP1, linux_name), "Kp1") == 0);
+    CHECK(strcmp(bongo_cat_linux_key_name(KEY_SYSRQ, linux_name), "PrintScreen") == 0);
+    CHECK(strcmp(bongo_cat_linux_mouse_button_name(BTN_LEFT), "Left") == 0);
+    CHECK(strcmp(bongo_cat_linux_mouse_button_name(BTN_RIGHT), "Right") == 0);
+    CHECK(strcmp(bongo_cat_linux_mouse_button_name(BTN_SIDE), "Back") == 0);
+
+    BongoCatLinuxTouchpad pad;
+    BongoCatLinuxTouchpadFrame frame = {0};
+    bongo_cat_linux_touchpad_init(&pad, 0, 3200, 32, 100, 0, 2400, 32, 200, true);
+    bongo_cat_linux_touchpad_key(&pad, BTN_TOOL_FINGER, 1, 1000, &frame);
+    bongo_cat_linux_touchpad_key(&pad, BTN_TOUCH, 1, 1000, &frame);
+    bongo_cat_linux_touchpad_abs(&pad, ABS_X, 500);
+    bongo_cat_linux_touchpad_abs(&pad, ABS_Y, 600);
+    bongo_cat_linux_touchpad_syn(&pad, &frame);
+    CHECK(frame.dx == 0.0 && frame.dy == 0.0 && !frame.tap_button);
+    bongo_cat_linux_touchpad_abs(&pad, ABS_X, 504);
+    bongo_cat_linux_touchpad_abs(&pad, ABS_Y, 602);
+    bongo_cat_linux_touchpad_syn(&pad, &frame);
+    CHECK(frame.dx > 2.0 && frame.dy > 1.0);
+    frame = (BongoCatLinuxTouchpadFrame){0};
+    bongo_cat_linux_touchpad_key(&pad, BTN_TOUCH, 0, 1080, &frame);
+    bongo_cat_linux_touchpad_key(&pad, BTN_TOOL_FINGER, 0, 1080, &frame);
+    CHECK(frame.tap_button && strcmp(frame.tap_button, "Left") == 0);
+
+    frame = (BongoCatLinuxTouchpadFrame){0};
+    bongo_cat_linux_touchpad_key(&pad, BTN_TOOL_DOUBLETAP, 1, 2000, &frame);
+    bongo_cat_linux_touchpad_key(&pad, BTN_TOUCH, 1, 2000, &frame);
+    bongo_cat_linux_touchpad_abs(&pad, ABS_X, 800);
+    bongo_cat_linux_touchpad_syn(&pad, &frame);
+    bongo_cat_linux_touchpad_abs(&pad, ABS_X, 1200);
+    bongo_cat_linux_touchpad_syn(&pad, &frame);
+    CHECK(frame.dx == 0.0 && frame.dy == 0.0);
+    bongo_cat_linux_touchpad_key(&pad, BTN_LEFT, 1, 2050, &frame);
+    CHECK(frame.button_down && strcmp(frame.button_down, "Right") == 0);
+    bongo_cat_linux_touchpad_key(&pad, BTN_TOOL_DOUBLETAP, 0, 2090, &frame);
+    bongo_cat_linux_touchpad_key(&pad, BTN_LEFT, 0, 2100, &frame);
+    CHECK(frame.button_up && strcmp(frame.button_up, "Right") == 0);
+#endif
 #ifdef _WIN32
     char key_name[16];
     KBDLLHOOKSTRUCT key = {.vkCode = VK_NUMPAD1};
